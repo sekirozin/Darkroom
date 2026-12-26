@@ -27,8 +27,6 @@ Assert-That ([bool](Get-ChildItem "$env:APPDATA\Microsoft\Windows\Start Menu\Pro
 $app = Start-Process $exe -PassThru
 Start-Sleep 8
 Assert-That (-not $app.HasExited) 'o app continua aberto'
-$ids = @($app.Id) + (Get-CimInstance Win32_Process -Filter "ParentProcessId=$($app.Id)").ProcessId
-"Memória parado: $([math]::Round((Get-Process -Id $ids | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB)) MB em $($ids.Count) processo(s)"
 Assert-That ((Get-RunValue) -eq "`"$exe`"") 'inicia com o Windows por padrão'
 Assert-That (Test-Path "$env:APPDATA\com.pugotilab.darkroom") 'guarda os dados na pasta do app'
 
