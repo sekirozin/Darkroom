@@ -93,7 +93,7 @@ test('PQA-779: gravar atalho exige modificador, aceita AltGr e mostra um nome le
   assert.equal(label('Control+Alt+Digit1'), 'Ctrl + Alt + 1');
 });
 
-test('o vidro fica claro sobre fundo claro e escuro sobre fundo escuro', () => {
+test('PQA-781: o vidro fica claro sobre fundo claro e escuro sobre fundo escuro', () => {
   const photo = (...bgr: number[]) => {
     const data = new Uint8Array(8 + 16 * 16 * 4);
     new Uint32Array(data.buffer, 0, 2).fill(16);
