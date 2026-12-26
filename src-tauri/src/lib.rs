@@ -3,6 +3,7 @@
 mod actions;
 mod apps;
 mod autostart;
+mod backdrop;
 mod config;
 mod drives;
 mod menu;
@@ -17,6 +18,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use serde::Serialize;
 use tauri::menu::{Menu as TrayMenu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::window::{Effect, EffectsBuilder};
 use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, Shortcut, ShortcutState};
 
@@ -82,6 +84,11 @@ fn launch_app(app: AppHandle, id: String) {
 #[tauri::command(async)]
 fn close_menu(app: AppHandle) {
     menu::cancel(&app);
+}
+
+#[tauri::command]
+fn backdrop(app: AppHandle) -> tauri::ipc::Response {
+    tauri::ipc::Response::new(menu::photo(&app))
 }
 
 #[tauri::command(async)]
@@ -170,7 +177,11 @@ fn show_settings(app: &AppHandle) -> tauri::Result<()> {
         .min_inner_size(720.0, 520.0)
         .center()
         .theme(Some(tauri::Theme::Dark))
-        .background_color(tauri::window::Color(13, 10, 10, 255))
+        // Acrílico do próprio Windows, que acompanha o que está atrás da janela.
+        .transparent(true)
+        // Sem isto a janela pinta um fundo branco por cima do acrílico.
+        .background_color(tauri::window::Color(0, 0, 0, 0))
+        .effects(EffectsBuilder::new().effect(Effect::Acrylic).build())
         // Sem isto o Windows trata o arraste dos atalhos como arquivo solto na janela.
         .disable_drag_drop_handler()
         .build()?;
@@ -278,6 +289,7 @@ pub fn run() {
             run_tool,
             launch_app,
             close_menu,
+            backdrop,
             apps_menu,
             installed_apps,
             app_entries,

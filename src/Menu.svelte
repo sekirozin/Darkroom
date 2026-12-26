@@ -3,6 +3,7 @@
   import Icon from './lib/Icon.svelte';
   import { drivesFor, menuFor, panelFor, TOOLS, toolsFor, type Panel } from './lib/actions.ts';
   import { api, type AppsMenu, type Drive, type Opened, type Volume } from './lib/api.ts';
+  import { drawGlass, parseBackdrop, toneOf, type Backdrop, type Tone } from './lib/glass.ts';
   import { labIcon } from './lib/icons.ts';
   import { discRadius, hit, position, RINGS, type Mode, type Spot } from './lib/ring.ts';
   import { search } from './lib/search.ts';
@@ -41,6 +42,8 @@
   let mode = $state<Mode>('tools');
   let apps = $state.raw<AppsMenu | null>(null);
   let notice = $state.raw<{ text: string; error: boolean } | null>(null);
+  /** O menu e os avisos só aparecem com o vidro pronto. */
+  let glass = $state.raw<{ tone: Tone; backdrop: Backdrop | null } | null>(null);
   let clock = $state('');
   let pointed = $state.raw<Spot | null>(null);
   /** A tecla do atalho ainda está abaixada. */
@@ -80,11 +83,19 @@
     apps = next.apps;
     mode = next.mode;
     held = true;
+    void loadGlass();
     clock = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
   }
 
+  async function loadGlass() {
+    const shown = opened ?? notice;
+    const backdrop = parseBackdrop(await api.backdrop());
+    // O menu pode ter fechado, ou aberto de novo, enquanto a foto chegava.
+    if ((opened ?? notice) === shown) glass = { backdrop, tone: backdrop ? toneOf(backdrop) : 'dark' };
+  }
+
   function reset() {
-    opened = apps = notice = pointed = panel = drives = volume = null;
+    glass = opened = apps = notice = pointed = panel = drives = volume = null;
     query = '';
     results = [];
     origin = null;
@@ -239,6 +250,11 @@
     return `translate(${x}px, ${y}px)`;
   }
 
+  /** Refaz o vidro quando o disco muda de tamanho. */
+  const glassy = (_size: Mode) => (node: HTMLElement) => {
+    if (glass?.backdrop) drawGlass(node, glass.backdrop, glass.tone);
+  };
+
   /** Leva o teclado para o painel que abriu. */
   const focus = (node: HTMLElement) => node.focus();
 
@@ -249,6 +265,7 @@
       listen<{ text: string; error: boolean }>('menu:notice', ({ payload }) => {
         reset();
         notice = payload;
+        void loadGlass();
       }),
       listen('menu:close', reset),
     ];
@@ -258,8 +275,8 @@
 
 <svelte:window {onpointermove} {onclick} {onwheel} {onkeydown} />
 
-{#if opened}
-  <div class={['disc', mode]} style:--radius="{discRadius(mode)}px">
+{#if opened && glass}
+  <div class={['disc', mode, glass.tone]} {@attach glassy(mode)} style:--radius="{discRadius(mode)}px">
     {#if panel}
       <div class="panel">
         {#if panel.kind === 'confirm'}
@@ -349,22 +366,50 @@
   </div>
 {/if}
 
-{#if notice}
-  <div class={['notice', { error: notice.error }]} role="status">{notice.text}</div>
+{#if notice && glass}
+  <div class={['notice', glass.tone, { error: notice.error }]} {@attach !opened && glassy(mode)} role="status">{notice.text}</div>
 {/if}
 
 <style>
+  .disc,
+  .notice {
+    isolation: isolate;
+    color: var(--text);
+    box-shadow: 0 6px 22px rgb(0 0 0 / 28%);
+  }
+
+  .light {
+    --text: #1d1b1e;
+    --muted: #4b474e;
+    --line: rgb(0 0 0 / 12%);
+    --raised: rgb(255 255 255 / 45%);
+    --hover: rgb(255 255 255 / 75%);
+    --bubble: rgb(255 255 255 / 70%);
+    --shine: rgb(255 255 255 / 95%);
+  }
+
+  .disc :global(canvas),
+  .notice :global(canvas) {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Sem WebGL ou sem a foto da tela. */
+  .disc:not(:has(canvas)),
+  .notice:not(:has(canvas)) {
+    background: rgb(32 30 34 / 94%);
+  }
+
   .disc {
     position: fixed;
     inset: 0;
     margin: auto;
     width: calc(var(--radius) * 2);
     height: calc(var(--radius) * 2);
-    border-radius: 50%;
-    background: radial-gradient(circle, rgb(24 17 17 / 97%) 0 34%, rgb(11 8 8 / 96%));
-    box-shadow:
-      inset 0 0 0 1px var(--line),
-      0 6px 22px rgb(0 0 0 / 45%);
+    border-radius: var(--radius);
     animation: develop 110ms ease-out;
   }
 
@@ -393,7 +438,6 @@
     display: grid;
     place-items: center;
     border-radius: 50%;
-    color: #e9dfdc;
     transition:
       background 90ms,
       box-shadow 90ms,
@@ -403,6 +447,11 @@
   .item img {
     width: 34px;
     height: 34px;
+  }
+
+  /* Contorno para o ícone branco não sumir no vidro claro. */
+  .light .item img {
+    filter: drop-shadow(0 0 1px rgb(0 0 0 / 70%));
   }
 
   .item b {
@@ -416,11 +465,12 @@
 
   .pointed {
     opacity: 1;
-    color: #fff;
-    background: rgb(255 59 47 / 26%);
+    background: var(--bubble);
     box-shadow:
+      inset 0 1px 1px var(--shine),
+      inset 0 0 0 1px var(--line),
       0 0 0 1.5px var(--safelight),
-      0 0 30px 4px rgb(255 59 47 / 55%);
+      0 0 22px 2px rgb(255 59 47 / 42%);
   }
 
   .hub {
@@ -510,22 +560,23 @@
     gap: 8px;
     padding: 8px 14px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 18px;
     background: var(--raised);
+    box-shadow: inset 0 1px 0 var(--line);
   }
 
   button:hover {
-    background: #2e2321;
+    background: var(--hover);
   }
 
   .danger {
     border-color: transparent;
-    background: #b3231a;
+    background: #c42b20;
     color: #fff;
   }
 
   .danger:hover {
-    background: #cf2b20;
+    background: #d93528;
   }
 
   .drives {
@@ -555,7 +606,7 @@
     grid-column: 1 / -1;
     height: 4px;
     border-radius: 2px;
-    background: rgb(255 235 230 / 14%);
+    background: var(--line);
     overflow: hidden;
   }
 
@@ -583,6 +634,7 @@
     width: 70px;
     height: 46px;
     padding: 0;
+    border-radius: 10px;
   }
 
   .snaps .right {
@@ -592,7 +644,7 @@
   .snaps i {
     position: absolute;
     inset: 5px;
-    border-radius: 3px;
+    border-radius: 6px;
     background: var(--muted);
   }
 
@@ -625,16 +677,14 @@
     max-width: calc(100% - 8px);
     max-height: 100%;
     padding: 10px 18px;
-    border-radius: 14px;
-    background: rgb(16 11 11 / 96%);
-    box-shadow: inset 0 0 0 1px var(--line);
+    border-radius: 21px;
     text-align: center;
     overflow: hidden;
     overflow-wrap: anywhere;
   }
 
   .notice.error {
-    box-shadow: inset 0 0 0 1px #8c3029;
+    box-shadow: inset 0 0 0 1.5px var(--safelight);
   }
 
   @media (prefers-reduced-motion: reduce) {

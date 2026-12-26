@@ -1,9 +1,12 @@
 :root {
-  --text: #f4ecea;
-  --muted: #a89c99;
-  --line: rgb(255 235 230 / 9%);
-  --surface: #171111;
-  --raised: #211918;
+  --text: #f7f5f8;
+  --muted: #c3bfc7;
+  --line: rgb(255 255 255 / 14%);
+  --surface: rgb(255 255 255 / 6%);
+  --raised: rgb(255 255 255 / 12%);
+  --hover: rgb(255 255 255 / 20%);
+  --bubble: rgb(255 255 255 / 20%);
+  --shine: rgb(255 255 255 / 45%);
   --safelight: #ff3b2f;
   color-scheme: dark;
   font-family: 'Segoe UI Variable Text', 'Segoe UI', sans-serif;
@@ -16,7 +19,7 @@
 * {
   box-sizing: border-box;
   scrollbar-width: thin;
-  scrollbar-color: #3a2f2d transparent;
+  scrollbar-color: rgb(255 255 255 / 25%) transparent;
 }
 
 body {
@@ -25,7 +28,7 @@ body {
 }
 
 html.settings {
-  background: #0d0a0a;
+  background: rgb(22 20 24 / 62%);
 }
 
 button,

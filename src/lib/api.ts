@@ -52,6 +52,7 @@ export const api = {
   runTool: (id: string, arg?: string) => invoke<void>('run_tool', { id, arg }),
   launchApp: (id: string) => invoke<void>('launch_app', { id }),
   closeMenu: () => invoke<void>('close_menu'),
+  backdrop: () => invoke<ArrayBuffer>('backdrop'),
   appsMenu: () => invoke<AppsMenu>('apps_menu'),
   installedApps: () => invoke<{ id: string; name: string }[]>('installed_apps'),
   appEntries: (ids: string[]) => invoke<AppEntry[]>('app_entries', { ids }),

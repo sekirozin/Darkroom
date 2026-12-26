@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
+use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::Graphics::Gdi::{GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST};
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
@@ -18,7 +19,7 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 
 use crate::actions::Outcome;
 use crate::place::{self, Kind, Place};
-use crate::{shell, AppState, AppsMenu};
+use crate::{backdrop, shell, AppState, AppsMenu};
 
 pub const LABEL: &str = "menu";
 /// Lado da janela; a página desenha o disco no centro (ver `src/lib/ring.ts`).
@@ -56,6 +57,8 @@ pub struct Menu {
     /// Muda a cada abertura ou aviso: o temporizador de um aviso antigo não fecha o menu novo.
     turn: AtomicU32,
     last: Mutex<Option<Last>>,
+    /// O que está atrás do menu enquanto ele aparece.
+    backdrop: Mutex<Option<Vec<u8>>>,
 }
 
 /// Última abertura do menu.
@@ -152,22 +155,38 @@ fn open(app: &AppHandle, mode: Mode) {
     let Some((window, hwnd)) = window(app) else { return };
     let mut point = POINT::default();
     let _ = unsafe { GetCursorPos(&mut point) };
-    // Um aviso ainda na tela estaria embaixo do cursor.
-    let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
+    // Um aviso ainda na tela estaria embaixo do cursor e sairia na foto do fundo.
+    clear(hwnd);
     let place = place::detect(point);
     let previous = unsafe { GetForegroundWindow() }.0 as isize;
     *menu.last.lock().unwrap() = Some(Last { mode, place: place.clone(), previous });
 
     let tools = state.config.lock().unwrap().menus.get(&place.kind).cloned();
     let apps = (mode == Mode::Apps).then(|| state.apps_menu());
+    let area = area_at(point, (SIZE, SIZE), DISC);
+    *menu.backdrop.lock().unwrap() = backdrop::capture(area);
     let _ = window.emit_to(LABEL, "menu:open", Opened { mode, place, tools, apps });
     menu.turn.fetch_add(1, Ordering::SeqCst);
     menu.open.store(true, Ordering::SeqCst);
-    show_at(hwnd, point, (SIZE, SIZE), DISC, true);
+    show(hwnd, area, true);
 }
 
-/// Centraliza a janela no ponto, recuando para que `reach` pixels em volta dele fiquem na tela.
-fn show_at(hwnd: HWND, point: POINT, (width, height): (i32, i32), reach: i32, activate: bool) {
+/// Esconde a janela e, se ela estava à vista, espera a tela ser redesenhada sem ela.
+fn clear(hwnd: HWND) {
+    unsafe {
+        if ShowWindow(hwnd, SW_HIDE).as_bool() {
+            let _ = DwmFlush();
+        }
+    }
+}
+
+/// Vazio se não deu para fotografar.
+pub fn photo(app: &AppHandle) -> Vec<u8> {
+    app.state::<AppState>().menu.backdrop.lock().unwrap().clone().unwrap_or_default()
+}
+
+/// Área da janela centralizada no ponto, recuando para que `reach` pixels em volta dele fiquem na tela.
+fn area_at(point: POINT, (width, height): (i32, i32), reach: i32) -> RECT {
     unsafe {
         let monitor = MonitorFromPoint(point, MONITOR_DEFAULTTONEAREST);
         let mut info = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
@@ -177,7 +196,14 @@ fn show_at(hwnd: HWND, point: POINT, (width, height): (i32, i32), reach: i32, ac
         let scale = |value: i32| value * dpi as i32 / 96;
         let center = keep_inside(point, info.rcMonitor, scale(reach));
         let (width, height) = (scale(width), scale(height));
-        let (x, y) = (center.x - width / 2, center.y - height / 2);
+        let (left, top) = (center.x - width / 2, center.y - height / 2);
+        RECT { left, top, right: left + width, bottom: top + height }
+    }
+}
+
+fn show(hwnd: HWND, area: RECT, activate: bool) {
+    let (x, y, width, height) = (area.left, area.top, area.right - area.left, area.bottom - area.top);
+    unsafe {
         // A primeira chamada pode trocar de monitor, e o Windows então muda o tamanho por conta própria.
         let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE);
         let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), x, y, width, height, SWP_NOACTIVATE | SWP_SHOWWINDOW);
@@ -203,6 +229,7 @@ fn hide(app: &AppHandle) {
     if let Some((_, hwnd)) = window(app) {
         let _ = unsafe { ShowWindow(hwnd, SW_HIDE) };
     }
+    *app.state::<AppState>().menu.backdrop.lock().unwrap() = None;
 }
 
 /// Fecha sem escolher nada e volta para a janela que estava em uso.
@@ -249,8 +276,11 @@ pub fn notice(app: &AppHandle, outcome: Outcome) {
     let turn = menu.turn.fetch_add(1, Ordering::SeqCst) + 1;
     let mut point = POINT::default();
     let _ = unsafe { GetCursorPos(&mut point) };
+    clear(hwnd);
+    let area = area_at(point, NOTICE, NOTICE.0 / 2);
+    *menu.backdrop.lock().unwrap() = backdrop::capture(area);
     let _ = app.emit_to(LABEL, "menu:notice", notice);
-    show_at(hwnd, point, NOTICE, NOTICE.0 / 2, false);
+    show(hwnd, area, false);
     std::thread::sleep(NOTICE_TIME);
     if menu.turn.load(Ordering::SeqCst) == turn {
         let _ = app.emit_to(LABEL, "menu:close", ());

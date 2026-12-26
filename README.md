@@ -28,6 +28,9 @@ npx tauri build
 | `src-tauri/src/actions.rs` | o que cada atalho faz, pelo mesmo id |
 | `src-tauri/src/place.rs` | em que lugar o menu foi aberto |
 | `src-tauri/src/menu.rs` | janela, foco e tecla segurada |
+| `src/lib/glass.ts`, `src-tauri/src/backdrop.rs` | vidro do menu e a foto do que está atrás dele |
 | `src-tauri/src/apps.rs`, `usage.rs` | apps do menu Iniciar, da PugotiLab e contagem de uso |
 
-Ícones: [Phosphor](https://phosphoricons.com) (MIT).
+O menu abre com uma foto do pedaço da tela atrás dele, guardada só na memória enquanto ele aparece, e o vidro a refrata. A janela de ajustes usa o acrílico do Windows.
+
+Ícones: [Phosphor](https://phosphoricons.com) (MIT). Vidro: adaptado de [liquid-glass](https://github.com/archisvaze/liquid-glass), de Archis Vaze (MIT, ver `LICENSES/liquid-glass.txt`).

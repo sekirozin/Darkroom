@@ -221,7 +221,7 @@
 <style>
   .page {
     display: grid;
-    grid-template-columns: 184px 1fr;
+    grid-template-columns: 200px 1fr;
     height: 100vh;
   }
 
@@ -229,14 +229,20 @@
     display: flex;
     flex-direction: column;
     gap: 2px;
-    padding: 20px 12px;
+    margin: 12px 0 12px 12px;
+    padding: 12px;
+    border-radius: 18px;
     background: var(--surface);
+    box-shadow:
+      inset 0 0 0 1px var(--line),
+      inset 0 1px 0 var(--line),
+      0 4px 18px rgb(0 0 0 / 18%);
   }
 
   nav button {
-    padding: 9px 12px;
+    padding: 9px 14px;
     border: 0;
-    border-radius: 8px;
+    border-radius: 16px;
     background: none;
     text-align: left;
     color: var(--muted);
@@ -299,8 +305,8 @@
 
   .problem {
     padding: 10px 14px;
-    border: 1px solid #8c3029;
-    border-radius: 8px;
+    border: 1px solid var(--safelight);
+    border-radius: 12px;
     color: var(--text);
   }
 
@@ -309,7 +315,7 @@
     gap: 4px;
     margin: 16px 0 8px;
     padding: 4px;
-    border-radius: 10px;
+    border-radius: 20px;
     background: var(--surface);
   }
 
@@ -317,7 +323,7 @@
     flex: 1;
     padding: 7px 8px;
     border: 0;
-    border-radius: 7px;
+    border-radius: 16px;
     background: none;
     color: var(--muted);
   }
@@ -353,7 +359,7 @@
     gap: 10px;
     padding: 9px 12px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 12px;
     background: none;
     text-align: left;
   }
@@ -374,7 +380,7 @@
     margin-top: 10px;
     padding: 0 12px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: 18px;
     color: var(--muted);
   }
 
@@ -410,7 +416,7 @@
   .keys {
     padding: 5px 12px;
     border: 1px solid var(--line);
-    border-radius: 7px;
+    border-radius: 14px;
     background: none;
   }
 

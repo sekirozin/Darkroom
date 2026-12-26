@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DEFAULTS, MAX_TOOLS, PLACES, TOOLS, drivesFor, menuFor, panelFor, toolsFor } from '../src/lib/actions.ts';
+import { parseBackdrop, toneOf } from '../src/lib/glass.ts';
 import { fromEvent, label } from '../src/lib/hotkey.ts';
 import { RINGS, discRadius, hit, position } from '../src/lib/ring.ts';
 import { search } from '../src/lib/search.ts';
@@ -90,4 +91,19 @@ test('PQA-779: gravar atalho exige modificador, aceita AltGr e mostra um nome le
   const altGr = (name: string) => name === 'AltGraph';
   assert.equal(fromEvent({ ...keys, key: 'µ', code: 'KeyM', altKey: false, getModifierState: altGr }), 'Control+Alt+KeyM');
   assert.equal(label('Control+Alt+Digit1'), 'Ctrl + Alt + 1');
+});
+
+test('o vidro fica claro sobre fundo claro e escuro sobre fundo escuro', () => {
+  const photo = (...bgr: number[]) => {
+    const data = new Uint8Array(8 + 16 * 16 * 4);
+    new Uint32Array(data.buffer, 0, 2).fill(16);
+    for (let at = 8; at < data.length; at += 4) data.set(bgr, at);
+    return parseBackdrop(data.buffer)!;
+  };
+  assert.equal(photo(1, 2, 3).width, 16);
+  assert.equal(photo(1, 2, 3).pixels.length, 16 * 16 * 4);
+  assert.equal(toneOf(photo(255, 255, 255)), 'light');
+  assert.equal(toneOf(photo(30, 30, 30)), 'dark');
+  assert.equal(toneOf(photo(255, 0, 0)), 'dark');
+  assert.equal(parseBackdrop(new ArrayBuffer(0)), null);
 });
