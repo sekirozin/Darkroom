@@ -1,6 +1,7 @@
 name: CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
   pull_request:
@@ -25,7 +26,9 @@ jobs:
       - run: npm run build
       - run: npm run test:rust
 
+  # Compila e instala de verdade: só quando pedido (Actions → CI → Run workflow).
   instalador:
+    if: github.event_name == 'workflow_dispatch'
     needs: verificar
     runs-on: windows-latest
     steps:
